@@ -84,6 +84,12 @@ if tiene dig; then
     done | sort -n | awk '{v[NR]=$1} END{if (NR>=4) print v[int((NR+1)/2)]}')"
     echo "  $s: ${MS:-no responde}${MS:+ ms}"
   done
+  # Direcciones reservadas para documentación (RFC 5737): ahí no hay servidores. Si algo contesta, alguien intercepta el DNS.
+  INTER=no
+  for s in 192.0.2.1 198.51.100.7 203.0.113.9; do
+    if dig +short +time=1 +tries=1 "@$s" wikipedia.org A 2>/dev/null | grep -qE '^[0-9]+(\.[0-9]+){3}$'; then INTER=sí; break; fi
+  done
+  echo "  Consultas interceptadas: $INTER"
 else
   echo "Omitido: falta dig."
 fi

@@ -1,6 +1,6 @@
 ---
 name: mejorar-wifi
-description: Diagnostica y mejora el Wi-Fi de casa u oficina sin cables. Mide señal, banda, canal, latencia, velocidad y DNS, encuentra qué frena la conexión, aplica una mejora a la vez con permiso del usuario y demuestra el resultado con un antes y un después. Úsala siempre que alguien diga que su internet o Wi-Fi está lento, se cae, tiene lag, cortes en videollamadas o juegos, "no me llega lo que pago", "quiero el internet más rápido", "mejora mi wifi", "slow wifi", "speed up my internet", o pegue el enlace de este repositorio y pida leerlo y ejecutarlo.
+description: Diagnostica y mejora el Wi-Fi de casa u oficina sin cables. Mide señal, banda, canal, latencia, velocidad y DNS, encuentra qué frena la conexión, aplica una mejora a la vez con permiso del usuario y demuestra el resultado con un antes y un después. Úsala siempre que alguien diga que su internet o Wi-Fi está lento, se cae, tiene lag, cortes en videollamadas o juegos, "no me llega lo que pago", "quiero el internet más rápido", "mejora mi wifi", "modo máximo", "lo más rápido posible", "slow wifi", "speed up my internet", o pegue el enlace de este repositorio y pida leerlo y ejecutarlo.
 ---
 
 # Mejorar Wi-Fi
@@ -67,10 +67,12 @@ El script de Windows termina con una lista de **hallazgos** con código. En los 
 | Canal ocupado 50 % o más, o 3 o más vecinos fuertes encima | Interferencia | `CANAL_SATURADO` |
 | 2,4 GHz en un canal que no es 1, 6 ni 11 | Se cruza con dos grupos de vecinos | `CANAL_SOLAPADO` |
 | Cifrado TKIP o WEP | El estándar limita la red a 54 Mbps | `CIFRADO_VIEJO` |
+| La red no pide clave | Cualquiera puede consumir la conexión | `RED_ABIERTA` |
 | El router tarda más de 15 ms o pierde paquetes | Wi-Fi inestable | `WIFI_INESTABLE` |
 | El router responde sin pérdidas, pero hacia internet se pierde más del 5 % en dos destinos | Línea del proveedor | `PERDIDA_INTERNET` |
 | La latencia sube más de 60 ms mientras se descarga | Router sin control de cola | `LATENCIA_CARGA` |
 | El DNS actual tarda 20 ms más que el mejor | Páginas que demoran en empezar a abrir | `DNS_LENTO` |
+| Responde un DNS en una dirección donde no hay ninguno | El proveedor o el router desvía las consultas | `DNS_INTERCEPTADO` |
 | Ahorro de energía activo en la tarjeta | Equipo | `AHORRO_ENERGIA` |
 | Ajuste automático de TCP distinto de Normal | Un "optimizador" lo dañó | `TCP_LIMITADO` |
 | Controlador con más de 3 años | Equipo | `DRIVER_VIEJO` |
@@ -88,6 +90,7 @@ Abre [references/ajustes.md](references/ajustes.md) y busca el código del halla
 
 - Para cambios en el router (canal, ancho, cifrado, ubicación, repetidores): [references/router.md](references/router.md).
 - Si el tope es el plan o el proveedor: [references/proveedor.md](references/proveedor.md).
+- Si ya está todo corregido y el usuario quiere todavía más: [references/modo-maximo.md](references/modo-maximo.md).
 
 Haz un solo cambio y vuelve a medir. Si haces tres juntos y mejora, no sabrás cuál sirvió; si empeora, tampoco sabrás cuál deshacer.
 
@@ -107,7 +110,7 @@ La velocidad varía sola entre un 10 y un 15 % de una prueba a otra. No presente
 - **Igual o peor:** reviértelo y dilo.
 - **El Wi-Fi mejoró pero la descarga no:** el freno está ahora en el plan o el proveedor. Es un resultado útil: evita que el usuario compre un router que no necesita.
 
-Detente cuando la descarga llegue cerca de lo contratado o cuando lo que falte exija gastar dinero. En ese caso presenta la opción más barata que resuelva el problema y deja que decida.
+Detente cuando la descarga llegue cerca de lo contratado o cuando lo que falte exija gastar dinero. En ese caso ofrece el **Modo máximo**: reduce lo que se desperdicia, reparte mejor la conexión y compara formas de tener más megas de verdad. Está en [references/modo-maximo.md](references/modo-maximo.md).
 
 ## Paso 5. Informar
 

@@ -29,6 +29,20 @@ Después basta con decir "mejora mi Wi-Fi".
 - Estabilidad, latencia y qué pasa cuando alguien descarga
 - DNS, ahorro de energía, controlador, VPN y programas que consumen la red
 - Si el freno es tu plan o tu proveedor, con un mensaje listo para reclamar
+- Si alguien intercepta tus consultas DNS y anula los filtros que elegiste
+
+## Modo máximo
+
+Cuando tu Wi-Fi ya está bien y quieres más, pide:
+
+```
+Aplica el Modo máximo.
+```
+
+Te propone un menú y tú eliges:
+
+- **Que se sienta más rápido, gratis:** bloquear anuncios, frenar descargas de fondo, dar prioridad a videollamadas y juegos, ajustar la calidad de video y compartir descargas dentro de la casa.
+- **Tener más megas de verdad:** sumar los datos del celular o comparar planes de tu ciudad según lo que tu equipo puede aprovechar.
 
 ## Qué puedes esperar
 
@@ -55,6 +69,7 @@ A menudo la mejora más grande es gratis: cambiar de banda, mover el router o co
 - [references/ajustes.md](references/ajustes.md): cada problema con su arreglo y cómo revertirlo
 - [references/router.md](references/router.md): mejoras en el router
 - [references/proveedor.md](references/proveedor.md): cuando el límite es el plan
+- [references/modo-maximo.md](references/modo-maximo.md): cómo exprimir la conexión después de corregirla
 - [scripts/](scripts/): diagnóstico para Windows, macOS y Linux
 
 ---

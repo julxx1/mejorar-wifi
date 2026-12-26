@@ -8,7 +8,7 @@ Los comandos marcados **admin** necesitan PowerShell como administrador. Pide pe
 
 - [BANDA_24](#banda_24) · [BANDA_24_SIN_5G](#banda_24_sin_5g) · [SENAL_DEBIL](#senal_debil) · [CANAL_SATURADO y CANAL_SOLAPADO](#canal_saturado-y-canal_solapado)
 - [CIFRADO_VIEJO y RED_ABIERTA](#cifrado_viejo-y-red_abierta) · [WIFI_INESTABLE](#wifi_inestable) · [PERDIDA_INTERNET](#perdida_internet) · [LATENCIA_CARGA](#latencia_carga)
-- [TRAFICO_FONDO](#trafico_fondo) · [VPN_PROXY](#vpn_proxy) · [DNS_LENTO](#dns_lento) · [AHORRO_ENERGIA](#ahorro_energia)
+- [TRAFICO_FONDO](#trafico_fondo) · [VPN_PROXY](#vpn_proxy) · [DNS_LENTO](#dns_lento) · [DNS_INTERCEPTADO](#dns_interceptado) · [AHORRO_ENERGIA](#ahorro_energia)
 - [TCP_LIMITADO](#tcp_limitado) · [DRIVER_VIEJO](#driver_viejo) · [TOPE_INTERNET](#tope_internet)
 - [Mitos](#mitos-lo-que-no-debes-hacer)
 
@@ -33,6 +33,16 @@ Suele ser la mejora más grande y es gratis. La banda de 2,4 GHz llega más lejo
    ```
 
    Usa "preferir 5 GHz", no "solo 5 GHz": con la segunda el equipo se queda sin red lejos del router.
+
+**Que no vuelva a la red lenta.** Al despertar de la suspensión, Windows puede elegir la de 2,4 GHz porque aparece primero, y quedarse en ella. Revísalo si las redes tienen nombres distintos:
+
+```powershell
+netsh wlan show profile name="<red lenta>" | Select-String 'autom'        # anotar el valor actual
+netsh wlan set profileparameter name="<red lenta>" autoSwitch=yes          # pasar a la preferida cuando este disponible
+netsh wlan set profileorder name="<red rapida>" interface="Wi-Fi" priority=1
+```
+
+Comprueba suspendiendo el equipo un minuto y volviendo a mirar la banda. Si aún vuelve a la lenta, ponla en conexión manual con `connectionMode=manual`; en ese caso el usuario tendrá que elegirla a mano cuando esté lejos del router. Se revierte con `autoSwitch=no` y `connectionMode=auto`.
 
 **Cuándo no conviene:** si la señal de 5 GHz es peor que -75 dBm, 2,4 GHz puede rendir más. Mide ambas y quédate con la mejor.
 
@@ -163,6 +173,28 @@ Si antes tenía direcciones propias, revierte escribiéndolas de nuevo: `-ResetS
 **Linux con NetworkManager:** `nmcli connection modify "<conexión>" ipv4.dns "1.1.1.2 1.0.0.2" ipv4.ignore-auto-dns yes` y luego `nmcli connection up "<conexión>"`.
 
 Comprueba después que las páginas abran. Algunas redes de hotel u oficina exigen su propio DNS.
+
+**Al medir, cuidado con la memoria de Windows.** `Resolve-DnsName` guarda la primera respuesta, así que el primer servidor consultado parece lento y los demás rápidos. El script consulta de forma directa y rota el orden para evitarlo.
+
+## DNS_INTERCEPTADO
+
+Alguien entre el equipo e internet, por lo general el proveedor y a veces el router, contesta las consultas DNS en lugar del servidor elegido. Consecuencias:
+
+- Cambiar de DNS no acelera nada: siempre responde el mismo.
+- **Los filtros no se aplican.** Si el usuario eligió un DNS que bloquea sitios maliciosos, anuncios o contenido para adultos, hoy no lo protege. Díselo con claridad, sobre todo si lo usa como control parental.
+
+No es necesariamente un ataque: muchos proveedores lo hacen para ahorrar tráfico o cumplir bloqueos legales. En redes del trabajo o del colegio es normal; no intentes evitarlo ahí.
+
+**Solución: DNS cifrado (DoH).** La consulta viaja protegida y nadie puede contestarla en su lugar. Lo activa el usuario:
+
+- **Windows 11:** Configuración > Red e Internet > Wi-Fi > propiedades de la red > Asignación de servidor DNS > Editar > Manual > IPv4. Escribe el DNS y en "DNS sobre HTTPS" elige "Activado (plantilla automática)". Windows ya conoce Quad9, Cloudflare y Google. Para otros hay que escribir la plantilla que publica cada servicio.
+- **Android:** Ajustes > Conexiones > Más ajustes > DNS privado.
+- **Navegador:** Chrome, Edge y Firefox tienen "DNS seguro" en Privacidad y seguridad. Protege solo ese navegador.
+
+**Comprobar que el filtro volvió:** con Quad9, `nslookup isitblocked.org` debe fallar; con AdGuard, `nslookup doubleclick.net` debe dar `0.0.0.0`. Nota: `nslookup` consulta sin cifrar, así que para probar DNS cifrado usa `Resolve-DnsName isitblocked.org` después de `Clear-DnsClientCache`, o abre el sitio en el navegador.
+
+**Revertir:** volver a "Automático (DHCP)" o apagar "DNS sobre HTTPS".
+**Esperar:** más privacidad y filtros que funcionan. No aumenta la velocidad; la primera consulta de cada sitio puede tardar un poco más.
 
 ## AHORRO_ENERGIA
 

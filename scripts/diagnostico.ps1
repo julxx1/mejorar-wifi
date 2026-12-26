@@ -167,6 +167,22 @@ function Measure-Ping([string]$Destino, [int]$Veces = 15, [int]$PausaMs = 100) {
     Perdida = [math]::Round(100 * $mal / $Veces)
   }
 }
+# Consulta DNS directa por UDP; devuelve milisegundos o nada si no hay respuesta.
+# Resolve-DnsName no sirve para comparar: Windows recuerda la primera respuesta y los demas servidores parecen rapidos.
+function Measure-Dns([string]$Servidor, [string]$Nombre, [int]$EsperaMs = 1000) {
+  $id = Get-Random -Minimum 1 -Maximum 65535
+  $q = New-Object Collections.Generic.List[byte]
+  $q.AddRange([byte[]]@(($id -shr 8), ($id -band 255), 1, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+  foreach ($l in $Nombre.Split('.')) { $q.Add([byte]$l.Length); $q.AddRange([Text.Encoding]::ASCII.GetBytes($l)) }
+  $q.AddRange([byte[]]@(0, 0, 1, 0, 1))
+  $u = New-Object Net.Sockets.UdpClient; $u.Client.ReceiveTimeout = $EsperaMs
+  try {
+    $u.Connect($Servidor, 53); $ep = New-Object Net.IPEndPoint ([Net.IPAddress]::Any), 0
+    $w = [Diagnostics.Stopwatch]::StartNew(); [void]$u.Send($q.ToArray(), $q.Count)
+    do { $r = $u.Receive([ref]$ep) } while (($r[0] * 256 + $r[1]) -ne $id)
+    $w.Elapsed.TotalMilliseconds
+  } catch { } finally { $u.Close() }
+}
 function Show-Num($v, [string]$u) { if ($null -eq $v) { 'sin dato' } else { "$v $u" } }
 
 $hallazgos = New-Object System.Collections.ArrayList
@@ -245,11 +261,20 @@ $perdidaReal = if ($pi0.Perdida -gt 5) { (Measure-Ping $(if ($destino -eq '1.1.1
 
 $dnsActual = @((Get-DnsClientServerAddress -InterfaceIndex $ad.ifIndex -AddressFamily IPv4).ServerAddresses)
 $dominios = 'wikipedia.org', 'mozilla.org', 'github.com', 'spotify.com', 'netflix.com', 'linkedin.com', 'youtube.com'
-$dns = [ordered]@{}
-foreach ($s in @($dnsActual | Select-Object -First 1) + '1.1.1.1', '1.1.1.2', '9.9.9.9', '8.8.8.8' | Where-Object { $_ } | Select-Object -Unique) {
-  $ok = 0; $t = foreach ($d in $dominios) { $w = [Diagnostics.Stopwatch]::StartNew(); try { [void](Resolve-DnsName $d -Server $s -Type A -DnsOnly -QuickTimeout -ErrorAction Stop); $ok++ } catch {}; $w.Stop(); $w.Elapsed.TotalMilliseconds }
-  $dns[$s] = if ($ok -ge 4) { [math]::Round((Get-Mediana $t)) } else { $null }
+$dns = [ordered]@{}; $tiempos = @{}
+$srvDns = @(@($dnsActual | Select-Object -First 1) + '1.1.1.1', '1.1.1.2', '9.9.9.9', '8.8.8.8' | Where-Object { $_ } | Select-Object -Unique)
+foreach ($s in $srvDns) { $tiempos[$s] = @() }
+# Se rota el orden para que ningun servidor tenga ventaja por ir despues de otro.
+for ($v = 0; $v -lt 2 * $dominios.Count; $v++) {
+  for ($k = 0; $k -lt $srvDns.Count; $k++) { $s = $srvDns[($k + $v) % $srvDns.Count]; $tiempos[$s] += Measure-Dns $s $dominios[$v % $dominios.Count] }
 }
+foreach ($s in $srvDns) { $ok = @($tiempos[$s] | Where-Object { $null -ne $_ }); $dns[$s] = if ($ok.Count -ge $dominios.Count) { [math]::Round((Get-Mediana $ok)) } else { $null } }
+
+# Direcciones reservadas para documentacion (RFC 5737): ahi no hay servidores. Si algo contesta, alguien intercepta el DNS.
+$dnsInterceptado = $false
+foreach ($s in '192.0.2.1', '198.51.100.7', '203.0.113.9') { if ($null -ne (Measure-Dns $s 'wikipedia.org' 700)) { $dnsInterceptado = $true; break } }
+$claveDoh = "HKLM:\SYSTEM\CurrentControlSet\Services\Dnscache\InterfaceSpecificParameters\$($ad.InterfaceGuid)\DohInterfaceSettings\Doh\$($dnsActual | Select-Object -First 1)"
+$dnsCifrado = $dnsActual.Count -gt 0 -and ((Test-Path $claveDoh) -or [bool](Get-DnsClientDohServerAddress -ServerAddress $dnsActual[0] -ErrorAction SilentlyContinue).AutoUpgrade)
 $dnsMs = if ($dnsActual.Count) { $dns[[string]$dnsActual[0]] }
 
 '=== LATENCIA ==='
@@ -258,6 +283,7 @@ $dnsMs = if ($dnsActual.Count) { $dns[[string]$dnsActual[0]] }
 ''
 '=== DNS (mediana) ==='
 foreach ($k in $dns.Keys) { "  $k$(if ($dnsActual -contains $k) { ' (actual)' }): $(if ($null -eq $dns[$k]) { 'no responde' } else { "$($dns[$k]) ms" })" }
+"  DNS cifrado en Windows: $(if ($dnsCifrado) { 'si' } else { 'no' })   Consultas interceptadas: $(if ($dnsInterceptado) { 'si' } else { 'no' })"
 ''
 
 # --- Velocidad ---------------------------------------------------------------
@@ -327,7 +353,8 @@ if ($perdidaReal -gt 5 -and $perdidaReal -lt 100 -and $pr.Perdida -le 5) { Add-H
 if ($fondo -gt 5) { Add-Hallazgo 'TRAFICO_FONDO' "$fondo Mbps sin hacer nada." }
 if ($vpn -or $proxy) { Add-Hallazgo 'VPN_PROXY' 'El trafico puede estar pasando por otro servidor.' }
 $mejorDns = $dns.GetEnumerator() | Where-Object { $null -ne $_.Value } | Sort-Object Value | Select-Object -First 1
-if ($null -ne $dnsMs -and $mejorDns -and ($dnsMs - $mejorDns.Value) -ge 20) { Add-Hallazgo 'DNS_LENTO' "Actual $dnsMs ms; $($mejorDns.Key) tarda $($mejorDns.Value) ms. No afecta la velocidad de descarga." }
+if ($dnsInterceptado -and -not $dnsCifrado) { Add-Hallazgo 'DNS_INTERCEPTADO' 'Alguien en el camino contesta las consultas DNS. Cambiar de DNS no tendra efecto y los filtros del DNS elegido no se aplican.' }
+elseif (-not $dnsCifrado -and $null -ne $dnsMs -and $mejorDns -and ($dnsMs - $mejorDns.Value) -ge 20) { Add-Hallazgo 'DNS_LENTO' "Actual $dnsMs ms; $($mejorDns.Key) tarda $($mejorDns.Value) ms. No afecta la velocidad de descarga." }
 if ($ahorroAC -gt 0 -or $ahorroDC -gt 0) { Add-Hallazgo 'AHORRO_ENERGIA' "Con corriente $ahorroAC, con bateria $ahorroDC.$(if ($ahorroAC -eq 0) { ' Solo influye con bateria.' })" }
 if ($tcp -and $tcp -ne 'Normal') { Add-Hallazgo 'TCP_LIMITADO' "Valor actual: $tcp." }
 $fechaDrv = try { [datetime]$ad.DriverDate } catch { $null }
